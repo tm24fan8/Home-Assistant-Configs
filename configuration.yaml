@@ -136,6 +136,7 @@ recorder:
       - sensor.*airpods_next_update
       - sensor.*airpods_pro_next_update
       - sensor.*apple_watch_next_update
+      - geo_location.amtrak*
     entities:
       - sensor.avg_ping
       - sensor.max_ping
