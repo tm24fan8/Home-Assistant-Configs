@@ -96,8 +96,12 @@ template:
     - name: Tony Desktop Idle
       unique_id: f0ace986-a874-4fb0-ad29-8f3ebf95d8cc
       state: >
-        {% from 'time.jinja' import time_diff %}
-        {{ (time_diff('sensor.tony_asus_last_active') | int) > (states('input_number.basement_computers_idle_time') | int * 60) }}
+        {% if is_state('sensor.tony_asus_os_booted', 'Windows') %}
+          {% from 'time.jinja' import time_diff %}
+          {{ (time_diff('sensor.tony_asus_last_active') | int) > (states('input_number.basement_computers_idle_time') | int * 60) }}
+        {% elif is_state('sensor.tony_asus_os_booted', 'Linux') %}
+          {{ (states('sensor.tony_desktop_cachyos_session_idle_time') | int) > (states('input_number.basement_computers_idle_time') | int * 60) }}
+        {% endif %}
     - name: Tina Desktop Idle
       unique_id: 1933c638-c94b-468e-bb7a-c1c5b36c3651
       state: >
