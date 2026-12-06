@@ -11,7 +11,10 @@ def timer_duration(input_number: str) -> int | None:
         int | None: The duration of the timer in seconds, or None if the value is not usable.
     """
     try:
-        return int(float(state.get(input_number))) * 60
+        log.debug(f"Retrieving timer duration for {input_number}.")
+        duration = int(float(state.get(input_number))) * 60
+        log.debug(f"Timer duration for {input_number} is {duration} seconds.")
+        return duration
     except (ValueError, TypeError, NameError):
         log.warning(f"{input_number} has no usable value.")
         return None
