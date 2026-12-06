@@ -1,9 +1,12 @@
 from stubs.pyscript_builtins import state, log, task, state_trigger, state_active, service
-from stubs.pyscript_generated import climate, input_boolean, script, media_player, fan, light, timer
+from stubs.pyscript_generated import climate, input_boolean, script, media_player, fan, light, timer, input_select, switch, adaptive_lighting, input_text
 from hass_users import get_user_info
+from lighting import get_adaptive_fade
+from weather import get_temp
 
 # Status entities
 OCCUPIED = "binary_sensor.basement_occupied"
+EARLY_NIGHT_MODE = "binary_sensor.early_night_mode"
 NIGHT_MODE = "input_boolean.night_mode"
 BASEMENT_DOOR = "binary_sensor.basement_studio_door"
 
@@ -17,6 +20,8 @@ BASEMENT_TEMP = "sensor.basement_studio_temperature"
 
 # Control entities
 HEATER_ALLOWED = "input_boolean.basement_studio_heat_allowed"
+ADAPTIVE_LIGHTING = "switch.adaptive_lighting_basement_studio"
+RECLINER_MODE = "input_boolean.recliner_mode"
 
 # Climate entities
 BASEMENT_CLIMATE = "climate.basement_studio_vtherm"
@@ -27,13 +32,6 @@ def turn_off_modes():
     for mode in STUDIO_MODES:
         log.debug(f"Turning off mode: {mode}")
         input_boolean.turn_off(entity_id=mode)
-
-def get_temp(entity_id: str) -> float | None:
-    try:
-        return float(state.get(entity_id))
-    except (ValueError, TypeError, NameError):
-        log.warning(f"{entity_id} has no usable reading.")
-        return None
 
 def control_basement_heater(entity_id: str = BASEMENT_CLIMATE, hvac_mode: str = "heat", preset_mode: str | None = None):
     log.debug(f"Controlling basement heater with entity_id={entity_id}, hvac_mode={hvac_mode}, preset_mode={preset_mode}")
@@ -175,6 +173,84 @@ def devices_off():
         )
         log.info("Tony's desktop shutdown notification sent.")
 
+def recliner_mode(mode: str):
+    task.unique("recliner_mode")
+    if mode == "on":
+        log.info("Recliner mode turned on.")
+        input_select.select_option(
+            entity_id="input_select.basement_studio_scenes",
+            option="Stairwell"
+        )
+        input_boolean.turn_on(
+            entity_id=[
+                "input_boolean.white_noise_basement",
+                "input_boolean.studio_quiet"
+            ]
+        )
+        log.info("White noise and studio quiet mode activated.")
+    elif mode == "off":
+        log.info("Recliner mode turned off.")
+        light.turn_off(entity_id="light.basement_studio_lights")
+        task.sleep(1)
+        switch.turn_on(entity_id=ADAPTIVE_LIGHTING)
+        task.sleep(1)
+        brightness, fade_delay = get_adaptive_fade(adaptive_switch=ADAPTIVE_LIGHTING)
+        input_boolean.turn_off(entity_id="input_boolean.studio_quiet")
+        log.info(f"Applying adaptive fade with brightness={brightness} and fade_delay={fade_delay}.")
+        light.turn_on(
+            entity_id="light.basement_studio_lights",
+            brightness_pct=brightness,
+            transition=fade_delay
+        )
+        end_fade = task.wait_until(
+            state_trigger=[
+                "input_select.basement_studio_scenes == 'Adaptive'",
+                "light.basement_studio_lights == 'off'",
+                "binary_sensor.tony_desktop_idle == 'off' and binary_sensor.tony_desktop_idle.old == 'on'"
+            ],
+            state_check_now=False,
+            timeout=fade_delay or 300
+        )
+
+        trigger_map = {
+            "input_select.basement_studio_scenes": "adaptive",
+            "light.basement_studio_lights": "lights-off",
+            "binary_sensor.tony_desktop_idle": "computer",
+        }
+
+        trigger_id = "none"
+        if end_fade.get("trigger_type") == "state":
+            trigger_id = trigger_map.get(end_fade["var_name"], "none")
+
+        if trigger_id == "adaptive":
+            log.info(f"Fade ended due to state change: {trigger_id}")
+            adaptive_lighting.set_manual_control(
+                entity_id=ADAPTIVE_LIGHTING,
+                manual_control=False
+            )
+        elif trigger_id == "lights-off":
+            log.info("Fade ended due to lights being turned off.")
+            input_text.set_value(
+                entity_id="input_text.basement_studio_selected_scene",
+                value="Adaptive"
+            )
+            adaptive_lighting.set_manual_control(
+                entity_id=ADAPTIVE_LIGHTING,
+                manual_control=False
+            )
+        else:
+            log.info(f"Fade ended due to timeout or computer trigger")
+            input_select.select_option(
+                entity_id="input_select.basement_studio_scenes",
+                option="Adaptive"
+            )
+            adaptive_lighting.set_manual_control(
+                entity_id=ADAPTIVE_LIGHTING,
+                manual_control=False
+            )
+
+        input_boolean.turn_off(entity_id="input_boolean.white_noise_basement")
+
 # Main Basement On function
 def basement_on(reason: str, hass_user: str | None = None):
     heater_logic(logic="startup")
@@ -249,3 +325,12 @@ fields:
 """
     log.info("Basement Shutdown Manual service called.")
     basement_shutdown(mode)
+
+# Recliner Mode Triggers
+@state_trigger(f"{RECLINER_MODE} == 'on' and {RECLINER_MODE}.old == 'off'")
+def recliner_mode_on():
+    recliner_mode(mode="on")
+
+@state_trigger(f"{RECLINER_MODE} == 'off' and {RECLINER_MODE}.old == 'on'")
+def recliner_mode_off():
+    recliner_mode(mode="off")
