@@ -1,7 +1,8 @@
-from stubs.pyscript_builtins import state, log, task, state_trigger, state_active, service
+from stubs.pyscript_builtins import state, log, task, state_trigger, event_trigger, state_active, service
 from stubs.pyscript_generated import climate, input_boolean, script, media_player, fan, light, timer, input_select, switch, adaptive_lighting, input_text
 from hass_users import get_user_info
 from lighting import get_adaptive_fade
+from time_stuff import timer_duration
 from weather import get_temp
 
 # Status entities
@@ -9,9 +10,13 @@ OCCUPIED = "binary_sensor.basement_occupied"
 EARLY_NIGHT_MODE = "binary_sensor.early_night_mode"
 NIGHT_MODE = "input_boolean.night_mode"
 BASEMENT_DOOR = "binary_sensor.basement_studio_door"
+STREAMING_STATUS = "sensor.twitch_ironnerd24"
 
 # Studio modes
-STUDIO_MODES = ["input_boolean.gaming_mode", "input_boolean.recliner_mode", "input_boolean.studio_quiet"]
+GAMING_MODE = "input_boolean.gaming_mode"
+RECLINER_MODE = "input_boolean.recliner_mode"
+STUDIO_QUIET = "input_boolean.studio_quiet"
+ALL_MODES = [GAMING_MODE, RECLINER_MODE, STUDIO_QUIET]
 
 # Temperature sensors
 OUTDOOR_TEMP = "sensor.home_tempest_temperature"
@@ -19,19 +24,34 @@ TODAY_HIGH_TEMP = "sensor.todays_high_temp"
 BASEMENT_TEMP = "sensor.basement_studio_temperature"
 
 # Control entities
+LIGHTS_HANDLING = "input_boolean.basement_lights_handling"
 HEATER_ALLOWED = "input_boolean.basement_studio_heat_allowed"
 ADAPTIVE_LIGHTING = "switch.adaptive_lighting_basement_studio"
-RECLINER_MODE = "input_boolean.recliner_mode"
+DOOR_TIMER = "timer.basement_studio_door_timer"
 
 # Climate entities
 BASEMENT_CLIMATE = "climate.basement_studio_vtherm"
 
+# Lighting entities
+BASEMENT_STUDIO_LIGHTS = "light.basement_studio_lights"
+
 #! Authorized personnel only beyond this point
 # Helper functions
 def turn_off_modes():
-    for mode in STUDIO_MODES:
+    for mode in ALL_MODES:
         log.debug(f"Turning off mode: {mode}")
         input_boolean.turn_off(entity_id=mode)
+
+def timer_logic(logic: str, entity_id: str = DOOR_TIMER):
+    if logic == "start":
+        duration = timer_duration("input_number.basement_studio_lights_off_delay")
+        if duration is None:
+            duration = 600
+        log.info(f"Starting basement studio door timer for duration={duration}s.")
+        timer.start(entity_id=entity_id, duration=duration)
+    if logic == "cancel":
+        log.info("Cancelling basement studio door timer.")
+        timer.cancel(entity_id=entity_id)
 
 def control_basement_heater(entity_id: str = BASEMENT_CLIMATE, hvac_mode: str = "heat", preset_mode: str | None = None):
     log.debug(f"Controlling basement heater with entity_id={entity_id}, hvac_mode={hvac_mode}, preset_mode={preset_mode}")
@@ -94,7 +114,7 @@ def door_wait():
     if state.get("fan.basement_fan") == "on":
         fan.turn_off(entity_id="fan.basement_fan")
         log.info("Basement fan turned off.")
-    light.turn_off(entity_id="light.basement_studio_lights")
+    light.turn_off(entity_id=BASEMENT_STUDIO_LIGHTS)
     log.info("Basement studio lights turned off.")
 
     log.info("Waiting for basement door to close.")
@@ -184,28 +204,28 @@ def recliner_mode(mode: str):
         input_boolean.turn_on(
             entity_id=[
                 "input_boolean.white_noise_basement",
-                "input_boolean.studio_quiet"
+                STUDIO_QUIET
             ]
         )
         log.info("White noise and studio quiet mode activated.")
     elif mode == "off":
         log.info("Recliner mode turned off.")
-        light.turn_off(entity_id="light.basement_studio_lights")
+        light.turn_off(entity_id=BASEMENT_STUDIO_LIGHTS)
         task.sleep(1)
         switch.turn_on(entity_id=ADAPTIVE_LIGHTING)
         task.sleep(1)
         brightness, fade_delay = get_adaptive_fade(adaptive_switch=ADAPTIVE_LIGHTING)
-        input_boolean.turn_off(entity_id="input_boolean.studio_quiet")
+        input_boolean.turn_off(entity_id=STUDIO_QUIET)
         log.info(f"Applying adaptive fade with brightness={brightness} and fade_delay={fade_delay}.")
         light.turn_on(
-            entity_id="light.basement_studio_lights",
+            entity_id=BASEMENT_STUDIO_LIGHTS,
             brightness_pct=brightness,
             transition=fade_delay
         )
         end_fade = task.wait_until(
             state_trigger=[
                 "input_select.basement_studio_scenes == 'Adaptive'",
-                "light.basement_studio_lights == 'off'",
+                f"{BASEMENT_STUDIO_LIGHTS} == 'off'",
                 "binary_sensor.tony_desktop_idle == 'off' and binary_sensor.tony_desktop_idle.old == 'on'"
             ],
             state_check_now=False,
@@ -214,7 +234,7 @@ def recliner_mode(mode: str):
 
         trigger_map = {
             "input_select.basement_studio_scenes": "adaptive",
-            "light.basement_studio_lights": "lights-off",
+            BASEMENT_STUDIO_LIGHTS: "lights-off",
             "binary_sensor.tony_desktop_idle": "computer",
         }
 
@@ -334,3 +354,43 @@ def recliner_mode_on():
 @state_trigger(f"{RECLINER_MODE} == 'off' and {RECLINER_MODE}.old == 'on'")
 def recliner_mode_off():
     recliner_mode(mode="off")
+
+# Lights Handling
+@state_trigger(f"{BASEMENT_DOOR} == 'on' and {BASEMENT_DOOR}.old == 'off'")
+@state_active(f"{LIGHTS_HANDLING} == 'on' and {STUDIO_QUIET} == 'off'")
+def basement_studio_door_opened():
+    log.info("Basement studio door opened.")
+    if state.get(BASEMENT_STUDIO_LIGHTS) == "off":
+        light.turn_on(entity_id=BASEMENT_STUDIO_LIGHTS)
+    timer_logic("cancel")
+
+@state_trigger(f"{BASEMENT_DOOR} == 'off' and {BASEMENT_DOOR}.old == 'on'")
+@state_active(f"{LIGHTS_HANDLING} == 'on' and {STUDIO_QUIET} == 'off'")
+def basement_studio_door_closed():
+    log.info("Basement studio door closed.")
+    if state.get(OCCUPIED) == "off":
+        timer_logic("start")
+
+@state_trigger([
+    f"{OCCUPIED} == 'on' and {OCCUPIED}.old == 'off'",
+    f"{RECLINER_MODE} == 'on' and {RECLINER_MODE}.old == 'off'",
+    f"{STREAMING_STATUS} == 'streaming' and {STREAMING_STATUS}.old == 'offline'"
+])
+@state_active(f"{LIGHTS_HANDLING} == 'on' and {STUDIO_QUIET} == 'off'")
+def basement_studio_door_timer_cancel():
+    timer_logic("cancel")
+
+@state_trigger(f"{OCCUPIED} == 'off' and {OCCUPIED}.old == 'on'")
+@state_active(f"{LIGHTS_HANDLING} == 'on' and {STUDIO_QUIET} == 'off'")
+def basement_studio_door_timer_start():
+    if state.get(BASEMENT_STUDIO_LIGHTS) == "on" and state.get(DOOR_TIMER) == "idle":
+        log.info("Basement unoccupied, starting door timer.")
+        timer_logic("start")
+
+@event_trigger("timer.finished", f"entity_id == '{DOOR_TIMER}'")
+@state_active(f"{LIGHTS_HANDLING} == 'on' and {STUDIO_QUIET} == 'off'")
+def basement_studio_door_timer_finished():
+    log.info("Basement studio door timer finished.")
+    if state.get(BASEMENT_DOOR) == "off" and state.get(OCCUPIED) == "off":
+        if state.get(BASEMENT_STUDIO_LIGHTS) == "on":
+            light.turn_off(entity_id=BASEMENT_STUDIO_LIGHTS)

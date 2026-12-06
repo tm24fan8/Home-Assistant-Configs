@@ -2,3 +2,6 @@ input_boolean:
   do_not_enter_basement_studio:
     name: Do Not Enter - Basement Studio
     icon: mdi:minus-circle
+  basement_lights_handling:
+    name: Basement Lights Handling
+    icon: mdi:lightbulb
