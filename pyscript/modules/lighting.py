@@ -1,4 +1,5 @@
 from stubs.pyscript_builtins import state, log
+from stubs.pyscript_generated import scene
 from time_stuff import timer_duration
 
 EARLY_NIGHT_MODE = "binary_sensor.early_night_mode"
@@ -28,3 +29,13 @@ def get_adaptive_fade(adaptive_switch: str, fallback_brightness: int = 70, fallb
     except (ValueError, TypeError, NameError):
         log.warning("No usable adaptive lighting value found.")
         return fallback_brightness, fallback_fade
+
+def backup_scenes(scene_id: str, entity_list: list[str]):
+    """Backup the current state of the specified scene entities.
+
+    Args:
+        scene_id (str): The ID of the scene to create.
+        entity_list (list[str]): The list of entity IDs to include in the scene.
+    """
+    snapshot_entities = ",".join(entity_list)
+    scene.create(scene_id=scene_id, snapshot_entities=snapshot_entities)
