@@ -7026,3 +7026,16 @@
     data: {}
     response_variable: result
   mode: single
+- id: '1797668327643'
+  alias: Daily Pyscript stubs refresh
+  description: Keep pyscript stubs up-to-date so I don't end up working with halfass
+    outdated shit when writing new code
+  triggers:
+  - trigger: time
+    at: 09:00:00
+  conditions: []
+  actions:
+  - action: pyscript.generate_stubs
+    metadata: {}
+    data: {}
+  mode: single
