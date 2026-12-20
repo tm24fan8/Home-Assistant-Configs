@@ -162,7 +162,7 @@ def send_notifications():
 
 def send_holiday(time_of_day: str):
     current_holiday = state.get("input_select.holiday_animation")
-    switch_holiday = f"switch.animated_scene_{current_holiday.lower()}"
+    switch_holiday = f"switch.animated_scenes_{current_holiday.lower()}"
     if state.get(HOLIDAY_MODE) == "off":
         log.info("Holiday mode is off, skipping holiday lights.")
     else:

@@ -91,7 +91,7 @@
       - switch.adaptive_lighting_mud_room
       - switch.adaptive_lighting_upstairs_hallway
       - switch.adaptive_lighting_tina_lamp
-      - switch.animated_scene_christmas
+      - switch.animated_scenes_christmas
       - switch.adaptive_lighting_emma_bedroom
       - switch.adaptive_lighting_downstairs_bathroom
       - switch.adaptive_lighting_upstairs_bathroom
@@ -169,7 +169,7 @@
     service: switch.turn_on
     target:
       entity_id:
-      - switch.animated_scene_christmas
+      - switch.animated_scenes_christmas
     data: {}
   - alias: Return to evening mode
     service: script.turn_on
@@ -365,7 +365,7 @@
         then:
         - data: {}
           target:
-            entity_id: switch.animated_scene_{{ states('input_select.holiday_animation')
+            entity_id: switch.animated_scenes_{{ states('input_select.holiday_animation')
               | lower }}
           alias: Turn on the appropriate animated holiday scene
           action: switch.turn_on
@@ -872,7 +872,7 @@
       - service: switch.turn_on
         data: {}
         target:
-          entity_id: switch.animated_scene_christmas_day
+          entity_id: switch.animated_scenes_christmas_day
         alias: Turn on Christmas Day scene
     - alias: TTS Announcement
       service: script.speech_engine
@@ -943,7 +943,7 @@
     - service: switch.turn_off
       data: {}
       target:
-        entity_id: switch.animated_scene_christmas_day
+        entity_id: switch.animated_scenes_christmas_day
       alias: Turn off Christmas Day scene
     - alias: Reset lights
       parallel:
@@ -962,7 +962,7 @@
       - service: switch.turn_on
         data: {}
         target:
-          entity_id: switch.animated_scene_christmas
+          entity_id: switch.animated_scenes_christmas
         alias: Turn on Front Porch Christmas scene
     - alias: TTS Announcement
       service: script.speech_engine
