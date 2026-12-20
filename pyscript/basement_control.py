@@ -1,5 +1,5 @@
 from stubs.pyscript_builtins import state, log, task, state_trigger, event_trigger, state_active, service
-from stubs.pyscript_generated import climate, input_boolean, script, media_player, fan, light, timer, input_select, switch, adaptive_lighting, input_text
+from stubs.pyscript_generated import climate, input_boolean, script, media_player, fan, light, timer, input_select, switch, adaptive_lighting, input_text, mqtt
 from hass_users import get_user_info
 from lighting import get_adaptive_fade, backup_scenes
 from time_stuff import timer_duration
@@ -18,7 +18,8 @@ STREAMING_STATUS = "sensor.twitch_ironnerd24"
 GAMING_MODE = "input_boolean.gaming_mode"
 RECLINER_MODE = "input_boolean.recliner_mode"
 STUDIO_QUIET = "input_boolean.studio_quiet"
-ALL_MODES = [GAMING_MODE, RECLINER_MODE, STUDIO_QUIET]
+DO_NOT_DISTURB = "input_boolean.do_not_enter_basement_studio"
+ALL_MODES = [GAMING_MODE, RECLINER_MODE, STUDIO_QUIET, DO_NOT_DISTURB]
 
 # Temperature sensors
 OUTDOOR_TEMP = "sensor.home_tempest_temperature"
@@ -306,6 +307,52 @@ def recliner_mode(mode: str):
 
         input_boolean.turn_off(entity_id="input_boolean.white_noise_basement")
 
+def do_not_disturb(mode: str):
+    """Activate the do not disturb mode for the basement.
+
+    Args:
+        mode (str): The mode to set for do not disturb. Can be `on` or `off`.
+    """
+    log.info(f"Setting Do Not Disturb mode to '{mode}' for the basement studio.")
+    topic = "house/studio/dnd"
+    mqtt.publish(topic=topic, payload=mode, retain=True)
+    log.info(f"Published Do Not Disturb mode '{mode}' to MQTT topic '{topic}'")
+    if mode == "on":
+        adaptive_lighting.set_manual_control(
+            entity_id=ADAPTIVE_LIGHTING,
+            lights=["light.basement_stairwell"],
+            manual_control=True,
+        )
+        log.info("Adaptive lighting set to manual control for basement stairwell")
+        light.turn_on(entity_id="light.basement_stairwell", brightness_pct=100, rgb_color=(255,0,0))
+        log.info("Basement stairwell light set to red for Do Not Disturb mode.")
+    elif mode == "off":
+        selected_scene = state.get("input_text.basement_studio_selected_scene")
+        log.info(f"Recording selected scene for basement studio: {selected_scene}")
+        adaptive_lighting.set_manual_control(
+            entity_id=ADAPTIVE_LIGHTING,
+            lights=["light.basement_stairwell"],
+            manual_control=False,
+        )
+        log.info("Adaptive lighting manual control released for basement stairwell.")
+        if state.get(OCCUPIED) == "on":
+            adaptive_lighting.apply(
+                entity_id=ADAPTIVE_LIGHTING,
+                lights=["light.basement_stairwell"],
+                adapt_brightness=True,
+                adapt_color=True,
+            )
+            log.info("Adaptive lighting applied for basement stairwell.")
+            if selected_scene != "Adaptive":
+                input_select.select_option(
+                    entity_id=SCENE_SELECT,
+                    option=selected_scene
+                )
+                log.info(f"Scene was not adaptive when DND was activated, restoring to '{selected_scene}'")
+        else:
+            light.turn_off(entity_id="light.basement_studio_lights")
+            log.info("Basement studio not occupied, turning off lights.")
+
 def light_alerts(trigger: str):
     """Handle light alerts based on the trigger type.
 
@@ -498,3 +545,23 @@ def basement_studio_door_timer_finished():
 def front_door_opened_alert():
     """Handle the event when the front door is opened and basement studio lights are on."""
     light_alerts(trigger="front_door_opened")
+
+# Do Not Disturb Triggers
+@state_trigger(f"{DO_NOT_DISTURB} == 'on' and {DO_NOT_DISTURB}.old == 'off'")
+def do_not_disturb_activated():
+    """Handle the event when Do Not Disturb is activated."""
+    do_not_disturb(mode="on")
+
+@state_trigger(f"{DO_NOT_DISTURB} == 'off' and {DO_NOT_DISTURB}.old == 'on'")
+def do_not_disturb_deactivated():
+    """Handle the event when Do Not Disturb is deactivated."""
+    do_not_disturb(mode="off")
+
+@state_trigger(f"{SCENE_SELECT} != 'Select' and {SCENE_SELECT}.old not in ['unknown', 'unavailable']")
+def scene_change_dnd():
+    """Set the stairwell light back to red if a scene is selected while Do Not Disturb is active."""
+    if state.get(DO_NOT_DISTURB) == "on":
+        log.info("Scene selected while Do Not Disturb is active.")
+        task.sleep(2)
+        log.info("Resetting stairwell light to red.")
+        do_not_disturb(mode="on")
