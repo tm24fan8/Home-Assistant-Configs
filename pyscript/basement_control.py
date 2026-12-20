@@ -30,6 +30,7 @@ LIGHTS_HANDLING = "input_boolean.basement_lights_handling"
 HEATER_ALLOWED = "input_boolean.basement_studio_heat_allowed"
 ADAPTIVE_LIGHTING = "switch.adaptive_lighting_basement_studio"
 DOOR_TIMER = "timer.basement_studio_door_timer"
+SCENE_SELECT = "input_select.basement_studio_scenes"
 
 # Climate entities
 BASEMENT_CLIMATE = "climate.basement_studio_vtherm"
@@ -232,7 +233,7 @@ def recliner_mode(mode: str):
     if mode == "on":
         log.info("Recliner mode turned on.")
         input_select.select_option(
-            entity_id="input_select.basement_studio_scenes",
+            entity_id=SCENE_SELECT,
             option="Stairwell"
         )
         input_boolean.turn_on(
@@ -267,7 +268,7 @@ def recliner_mode(mode: str):
         )
 
         trigger_map = {
-            "input_select.basement_studio_scenes": "adaptive",
+            SCENE_SELECT: "adaptive",
             BASEMENT_STUDIO_LIGHTS: "lights-off",
             "binary_sensor.tony_desktop_idle": "computer",
         }
@@ -295,7 +296,7 @@ def recliner_mode(mode: str):
         else:
             log.info(f"Fade ended due to timeout or computer trigger")
             input_select.select_option(
-                entity_id="input_select.basement_studio_scenes",
+                entity_id=SCENE_SELECT,
                 option="Adaptive"
             )
             adaptive_lighting.set_manual_control(
