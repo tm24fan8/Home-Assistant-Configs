@@ -1,7 +1,7 @@
 from stubs.pyscript_builtins import state, log, task, state_trigger, event_trigger, state_active, service
 from stubs.pyscript_generated import climate, input_boolean, script, media_player, fan, light, timer, input_select, switch, adaptive_lighting, input_text
 from hass_users import get_user_info
-from lighting import get_adaptive_fade
+from lighting import get_adaptive_fade, backup_scenes
 from time_stuff import timer_duration
 from weather import get_temp
 
@@ -10,6 +10,8 @@ OCCUPIED = "binary_sensor.basement_occupied"
 EARLY_NIGHT_MODE = "binary_sensor.early_night_mode"
 NIGHT_MODE = "input_boolean.night_mode"
 BASEMENT_DOOR = "binary_sensor.basement_studio_door"
+FRONT_DOOR = "binary_sensor.front_door"
+FRONT_DOORBELL = "binary_sensor.front_doorbell_ding_mqtt"
 STREAMING_STATUS = "sensor.twitch_ironnerd24"
 
 # Studio modes
@@ -34,6 +36,7 @@ BASEMENT_CLIMATE = "climate.basement_studio_vtherm"
 
 # Lighting entities
 BASEMENT_STUDIO_LIGHTS = "light.basement_studio_lights"
+BASEMENT_STUDIO_INDIVIDUAL_LIGHTS = ["light.basement_led_strip_1", "light.basement_tall_lamp", "light.basement_short_lamp", "light.basement_stairwell"]
 
 #! Authorized personnel only beyond this point
 # Helper functions
@@ -302,6 +305,23 @@ def recliner_mode(mode: str):
 
         input_boolean.turn_off(entity_id="input_boolean.white_noise_basement")
 
+def light_alerts(trigger: str):
+    """Handle light alerts based on the trigger type.
+
+    Note:
+        The `doorbell` trigger is not handled in this function, as it is currently in the `doorbell.py` module.
+
+    Args:
+        trigger (str): The type of trigger that caused the light alert. Options include:
+            - `front_door_opened`: Triggered when the front door is opened.
+    """
+    backup_scenes("basement_restore", BASEMENT_STUDIO_INDIVIDUAL_LIGHTS)
+    if trigger == "front_door_opened":
+        script.turn_on(
+            entity_id="script.basement_lights_alert",
+            variables={"duration": 5, "type": "red"} # pyright: ignore[reportCallIssue]
+        )
+
 # Main Basement On function
 def basement_on(reason: str, hass_user: str | None = None):
     """Activate the basement on protocol.
@@ -462,3 +482,10 @@ def basement_studio_door_timer_finished():
     if state.get(BASEMENT_DOOR) == "off" and state.get(OCCUPIED) == "off":
         if state.get(BASEMENT_STUDIO_LIGHTS) == "on":
             light.turn_off(entity_id=BASEMENT_STUDIO_LIGHTS)
+
+# Light Alerts Triggers
+@state_trigger(f"{FRONT_DOOR} == 'on' and {FRONT_DOOR}.old == 'off'")
+@state_active(f"{BASEMENT_STUDIO_LIGHTS} == 'on' and {STUDIO_QUIET} == 'off'")
+def front_door_opened_alert():
+    """Handle the event when the front door is opened and basement studio lights are on."""
+    light_alerts(trigger="front_door_opened")
