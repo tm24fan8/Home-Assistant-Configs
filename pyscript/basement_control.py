@@ -318,10 +318,18 @@ def light_alerts(trigger: str):
     """
     backup_scenes("basement_restore", BASEMENT_STUDIO_INDIVIDUAL_LIGHTS)
     if trigger == "front_door_opened":
-        script.turn_on(
-            entity_id="script.basement_lights_alert",
-            variables={"duration": 5, "type": "red"} # pyright: ignore[reportCallIssue]
-        )
+        log.info("Front door opened trigger received for basement light alerts.")
+        duration = 5
+        try:
+            script.turn_on(
+                entity_id="script.basement_lights_alert",
+                variables={"duration": duration, "type": "red"} # pyright: ignore[reportCallIssue]
+            )
+        except Exception as e:
+            log.error(f"Failed to trigger basement lights alert: {e}")
+        else:
+            task.sleep(duration)
+            log.info("Basement lights alert for front door completed.")
 
 # Main Basement On function
 def basement_on(reason: str, hass_user: str | None = None):
