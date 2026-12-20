@@ -26,6 +26,14 @@ user_id_list = {
 }
 
 def get_user_info(user_id: str) -> dict | None:
+    """Retrieve user information based on the provided user ID.
+
+    Args:
+        user_id (str): The ID of the user to retrieve information for. This is the internal Home Assistant user ID, for example `879b4c04e32841b3ad1d2763a11b4e70` for Kallen.
+
+    Returns:
+        dict | None: A dictionary containing user information if found, otherwise `None`.
+    """
     try:
         return user_id_list.get(user_id)
     except TypeError as e:

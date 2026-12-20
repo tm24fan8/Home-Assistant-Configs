@@ -38,11 +38,18 @@ BASEMENT_STUDIO_LIGHTS = "light.basement_studio_lights"
 #! Authorized personnel only beyond this point
 # Helper functions
 def turn_off_modes():
+    """Turn off all studio modes by iterating through the `ALL_MODES` list and turning each one off."""
     for mode in ALL_MODES:
         log.debug(f"Turning off mode: {mode}")
         input_boolean.turn_off(entity_id=mode)
 
 def timer_logic(logic: str, entity_id: str = DOOR_TIMER):
+    """Start or cancel the basement studio door timer.
+
+    Args:
+        logic (str): Either `start` to start the timer or `cancel` to cancel it.
+        entity_id (str): The entity ID of the timer to control. Defaults to `DOOR_TIMER`.
+    """
     if logic == "start":
         duration = timer_duration("input_number.basement_studio_lights_off_delay")
         if duration is None:
@@ -54,6 +61,13 @@ def timer_logic(logic: str, entity_id: str = DOOR_TIMER):
         timer.cancel(entity_id=entity_id)
 
 def control_basement_heater(entity_id: str = BASEMENT_CLIMATE, hvac_mode: str = "heat", preset_mode: str | None = None):
+    """Control the basement heater by setting the HVAC mode and optionally the preset mode.
+
+    Args:
+        entity_id (str): The entity ID of the basement climate control. Defaults to `BASEMENT_CLIMATE`.
+        hvac_mode (str): The HVAC mode to set. Defaults to `heat`.
+        preset_mode (str | None): The preset mode to set. If `None`, no preset mode is applied.
+    """
     log.debug(f"Controlling basement heater with entity_id={entity_id}, hvac_mode={hvac_mode}, preset_mode={preset_mode}")
     climate.set_hvac_mode(entity_id=entity_id, hvac_mode=hvac_mode)
     task.sleep(3)
@@ -64,6 +78,11 @@ def control_basement_heater(entity_id: str = BASEMENT_CLIMATE, hvac_mode: str = 
         log.debug("No preset mode specified for basement heater.")
 
 def heater_logic(logic: str):
+    """Execute heater logic based on the provided logic argument.
+
+    Args:
+        logic (str): The logic to execute. Can be `startup` or `shutdown`.
+    """
     if state.get(HEATER_ALLOWED) == 'on':
         log.debug(f"Heater logic invoked with logic={logic}")
         if logic == "startup":
@@ -101,6 +120,7 @@ def heater_logic(logic: str):
                 log.info(f"Basement heater activated with preset mode: {preset}.")
 
 def door_wait():
+    """Wait for the basement door to open and close, turning off devices and canceling the door timer as needed."""
     log.info("Waiting for basement door to open.")
     door_open = task.wait_until(
         state_trigger = f"{BASEMENT_DOOR} == 'on'",
@@ -132,6 +152,11 @@ def door_wait():
     log.info("Basement studio door timer canceled.")
 
 def devices_on(hass_user: str | None = None):
+    """Turn on basement devices and optionally notify the user to turn on Kallen's computer.
+
+    Args:
+        hass_user (str | None): The Home Assistant user to notify if Kallen's computer is off. Defaults to `None`.
+    """
     script.tony_desktop_wake()
     log.info("Tony's desktop wake script called.")
     media_player.turn_on(entity_id="media_player.basement_tv")
@@ -158,6 +183,7 @@ def devices_on(hass_user: str | None = None):
         log.info("Kallen's computer startup notification sent.")
 
 def devices_off():
+    """Turn off basement devices and handle shutdown or lock notifications for Kallen's and Tony's desktops."""
     if state.get("media_player.basement_tv") != "playing":
         media_player.turn_off(entity_id="media_player.basement_tv")
         log.info("Basement TV turned off.")
@@ -194,6 +220,11 @@ def devices_off():
         log.info("Tony's desktop shutdown notification sent.")
 
 def recliner_mode(mode: str):
+    """Activate or deactivate recliner mode in the basement studio.
+
+    Args:
+        mode (str): Either `on` to activate recliner mode or `off` to deactivate it.
+    """
     task.unique("recliner_mode")
     if mode == "on":
         log.info("Recliner mode turned on.")
@@ -273,12 +304,23 @@ def recliner_mode(mode: str):
 
 # Main Basement On function
 def basement_on(reason: str, hass_user: str | None = None):
+    """Activate the basement on protocol.
+
+    Args:
+        reason (str): The reason for activating the basement on protocol. Can be `manual` or `auto`.
+        hass_user (str | None): The Home Assistant user who triggered the manual activation. Defaults to `None`.
+    """
     heater_logic(logic="startup")
     if reason == "manual":
         devices_on(hass_user=hass_user)
         input_boolean.turn_off(entity_id="input_boolean.basement_briefing_ran")
 
 def basement_shutdown(mode: str = "full"):
+    """Execute the basement shutdown protocol.
+
+    Args:
+        mode (str): The shutdown mode. Can be `full` for a complete shutdown or other modes as defined. Defaults to `full`.
+    """
     task.unique("basement_shutdown")
     turn_off_modes()
     heater_logic(logic="shutdown")
@@ -290,10 +332,16 @@ def basement_shutdown(mode: str = "full"):
 @state_trigger(f"{OCCUPIED} == 'on'")
 @state_active(f"{NIGHT_MODE} == 'off'")
 def basement_occupied_on():
+    """Trigger the basement on protocol when occupancy is detected and night mode is off."""
     log.info(f"Basement On protocol triggered due to occupancy.")
     basement_on(reason="auto")
 
 def _basement_on_manual(context):
+    """Handle manual activation of the basement on protocol.
+
+    Args:
+        context: The context of the service call, containing user information.
+    """
     user_id = context.user_id
     hass_user_info = get_user_info(user_id=user_id)
     if hass_user_info:
@@ -306,6 +354,13 @@ def _basement_on_manual(context):
 
 @state_trigger("input_button.basement_on")
 def basement_on_button_pressed(context, value, old_value):
+    """Handle the event when the basement on button is pressed.
+
+    Args:
+        context: The context of the service call, containing user information.
+        value: The current value of the button.
+        old_value: The previous value of the button.
+    """
     if value not in ["unavailable", "unknown"] and old_value != "unavailable":
         _basement_on_manual(context)
     else:
@@ -322,6 +377,12 @@ description: Manually activate Basement On protocol
 # Basement Shutdown Triggers
 @state_trigger("input_button.basement_shutdown")
 def basement_shutdown_button_pressed(value, old_value):
+    """Handle the event when the basement shutdown button is pressed.
+
+    Args:
+        value: The current value of the button.
+        old_value: The previous value of the button.
+    """
     if value not in ["unavailable", "unknown"] and old_value != "unavailable":
         basement_shutdown()
     else:
@@ -349,16 +410,19 @@ fields:
 # Recliner Mode Triggers
 @state_trigger(f"{RECLINER_MODE} == 'on' and {RECLINER_MODE}.old == 'off'")
 def recliner_mode_on():
+    """Handle the event when recliner mode is turned on."""
     recliner_mode(mode="on")
 
 @state_trigger(f"{RECLINER_MODE} == 'off' and {RECLINER_MODE}.old == 'on'")
 def recliner_mode_off():
+    """Handle the event when recliner mode is turned off."""
     recliner_mode(mode="off")
 
 # Lights Handling
 @state_trigger(f"{BASEMENT_DOOR} == 'on' and {BASEMENT_DOOR}.old == 'off'")
 @state_active(f"{LIGHTS_HANDLING} == 'on' and {STUDIO_QUIET} == 'off'")
 def basement_studio_door_opened():
+    """Handle the event when the basement studio door is opened."""
     log.info("Basement studio door opened.")
     if state.get(BASEMENT_STUDIO_LIGHTS) == "off":
         light.turn_on(entity_id=BASEMENT_STUDIO_LIGHTS)
@@ -367,6 +431,7 @@ def basement_studio_door_opened():
 @state_trigger(f"{BASEMENT_DOOR} == 'off' and {BASEMENT_DOOR}.old == 'on'")
 @state_active(f"{LIGHTS_HANDLING} == 'on' and {STUDIO_QUIET} == 'off'")
 def basement_studio_door_closed():
+    """Handle the event when the basement studio door is closed."""
     log.info("Basement studio door closed.")
     if state.get(OCCUPIED) == "off":
         timer_logic("start")
@@ -378,11 +443,13 @@ def basement_studio_door_closed():
 ])
 @state_active(f"{LIGHTS_HANDLING} == 'on' and {STUDIO_QUIET} == 'off'")
 def basement_studio_door_timer_cancel():
+    """Cancel the basement studio door timer."""
     timer_logic("cancel")
 
 @state_trigger(f"{OCCUPIED} == 'off' and {OCCUPIED}.old == 'on'")
 @state_active(f"{LIGHTS_HANDLING} == 'on' and {STUDIO_QUIET} == 'off'")
 def basement_studio_door_timer_start():
+    """Start the basement studio door timer if conditions are met."""
     if state.get(BASEMENT_STUDIO_LIGHTS) == "on" and state.get(DOOR_TIMER) == "idle":
         log.info("Basement unoccupied, starting door timer.")
         timer_logic("start")
@@ -390,6 +457,7 @@ def basement_studio_door_timer_start():
 @event_trigger("timer.finished", f"entity_id == '{DOOR_TIMER}'")
 @state_active(f"{LIGHTS_HANDLING} == 'on' and {STUDIO_QUIET} == 'off'")
 def basement_studio_door_timer_finished():
+    """Handle the event when the basement studio door timer finishes."""
     log.info("Basement studio door timer finished.")
     if state.get(BASEMENT_DOOR) == "off" and state.get(OCCUPIED) == "off":
         if state.get(BASEMENT_STUDIO_LIGHTS) == "on":

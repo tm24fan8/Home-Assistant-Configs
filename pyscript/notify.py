@@ -37,10 +37,27 @@ ALIASES = {
 }
 
 def normalize(who: str) -> str:
+    """Normalize a room or device name to its canonical form.
+
+    This function converts the input to lowercase, replaces spaces with underscores,
+    removes the "media_player." prefix if present, and maps any known aliases to their
+    canonical room names.
+
+    Args:
+        who (str): The name of the room or device to normalize.
+
+    Returns:
+        str: The canonical room name corresponding to the input.
+    """
     key = who.lower().replace(" ", "_").removeprefix("media_player.")
     return ALIASES.get(key, key)
 
 def everywhere_target() -> str:
+    """When `everywhere` is used as the Alexa target, determine which rooms are appropriate based on current states.
+
+    Returns:
+        str: The confirmed target for Alexa notifications to `everywhere`.
+    """
     quiet = state.get("input_boolean.studio_quiet") == "on"
     if state.get("input_boolean.master_bedroom_sleeping") == "on":
         if quiet:
@@ -52,6 +69,20 @@ def everywhere_target() -> str:
 
 
 def resolve_route(who: str, message: str, type: str, voice: str | None):
+    """Resolve the appropriate route for an Alexa notification.
+
+    This function determines the backend, target, and message for an Alexa notification
+    based on the room, message type, and voice preference.
+
+    Args:
+        who (str): The room or device to send the notification to.
+        message (str): The message to be sent.
+        type (str): The type of message, e.g., "normal" or "critical".
+        voice (str | None): The preferred voice backend, e.g., "nabu".
+
+    Returns:
+        tuple[str, str, str]: A tuple containing the backend, target, and message.
+    """
     room = normalize(who)
     backend = BACKEND.get(room, "alexa")
     target = room if room in BACKEND else "living_room_echo_dot"
@@ -86,6 +117,14 @@ ALL_ECHOES = [
 ]
 
 def alexa_voice(who: str, message: str, voice: str | None = None, type: str = "normal"):
+    """Send a voice notification to an Alexa device.
+
+    Args:
+        who (str): The target room or device for the notification.
+        message (str): The message to be sent.
+        voice (str | None): The preferred voice for the message.
+        type (str): The type of message, e.g., "normal" or "critical".
+    """
     critical = type.lower() == "critical"
 
     if critical:

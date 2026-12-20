@@ -103,6 +103,15 @@ LIGHT_CHECKS = {
 
 #! ---------- FUNCTIONS ----------
 def light_level_check(sensor_entity_id: str, threshold_entity_id: str) -> bool:
+    """Check if the light level is below the specified threshold.
+
+    Args:
+        sensor_entity_id (str): The entity ID of the light sensor.
+        threshold_entity_id (str): The entity ID of the threshold value.
+
+    Returns:
+        bool: True if the light level is below the threshold, False otherwise.
+    """
     try:
         below_threshold = float(state.get(sensor_entity_id)) <= float(state.get(threshold_entity_id))
         log.info(f"Light level check for sensor {sensor_entity_id} with threshold {threshold_entity_id}: {below_threshold}")
@@ -112,6 +121,11 @@ def light_level_check(sensor_entity_id: str, threshold_entity_id: str) -> bool:
         return False
 
 def send_lights(time_of_day: str):
+    """Adjust lighting based on the time of day.
+
+    Args:
+        time_of_day (str): The current time of day, either `day` or `night`.
+    """
     if time_of_day == "day":
         if state.get(HOLIDAY_HOLD) == "off":
             light.turn_off(entity_id="light.front_porch_light")
@@ -128,10 +142,16 @@ def send_lights(time_of_day: str):
         log.info("Night mode lighting adjustments completed.")
 
 def sunrise_booleans_off():
+    """Turn off overnight-related input booleans."""
     input_boolean.turn_off(entity_id=BOOLEAN_OFF) # pyright: ignore[reportArgumentType]
     log.info("Sunrise input booleans turned off.")
 
 def adaptive_switches(time_of_day: str):
+    """Adjust adaptive switches based on the time of day.
+
+    Args:
+        time_of_day (str): The current time of day, either `day` or `night`.
+    """
     if time_of_day == "day":
         if state.get(HOLIDAY_HOLD) == "on":
             switch_adaptive = ADAPTIVE_DAY_HOLIDAY
@@ -148,6 +168,11 @@ def adaptive_switches(time_of_day: str):
     log.info(f"Adaptive switches set for {time_of_day} mode.")
 
 def send_notifications():
+    """Send notifications about the sunset lights status.
+
+    This function checks the state of the sunset lights and sends notifications
+    accordingly.
+    """
     if state.get(SUNSET_LIGHTS) == "off":
         notify_title = "Sunset Lights SKIPPED"
         notify_msg = "Lights not on due to nobody home, or toggle shutoff"
@@ -161,6 +186,11 @@ def send_notifications():
     script.tv_notify(who="all", title=notify_title, message=notify_msg, data={"fontsize": "large", "duration": 3, "transparency": "25%"})
 
 def send_holiday(time_of_day: str):
+    """Manage holiday lights based on the time of day and holiday mode.
+
+    Args:
+        time_of_day (str): The current time of day, either `day` or `night`.
+    """
     current_holiday = state.get("input_select.holiday_animation")
     switch_holiday = f"switch.animated_scenes_{current_holiday.lower()}"
     if state.get(HOLIDAY_MODE) == "off":
@@ -177,21 +207,37 @@ def send_holiday(time_of_day: str):
             switch.turn_on(entity_id=switch_holiday)
 
 def mqtt_publish(payload: str):
+    """Publish a message to the MQTT topic for early night mode.
+
+    Args:
+        payload (str): The message payload to be published.
+    """
     topic = "house/time/early_night_mode"
     mqtt.publish(topic=topic, payload=payload, retain=True) # pyright: ignore[reportCallIssue]
     log.info(f"MQTT published to topic '{topic}' with payload='{payload}'")
 
 def fire_event(time_of_day: str):
+    """Fire an event to control extra lights based on the time of day.
+
+    Args:
+        time_of_day (str): The current time of day, either `day` or `night`.
+    """
     toggle = "on" if time_of_day == "night" else "off"
     event.fire(event_type="extraLights", toggle=toggle)
     log.info(f"Extra lights event fired with toggle={toggle}")
 
 def reset_scenes():
+    """Reset selected scene input_texts to their default values."""
     input_text.set_value(entity_id=SEL_SCENES_MAIN, value="Adaptive") # pyright: ignore[reportArgumentType]
     input_text.set_value(entity_id=SEL_SCENES_TINA_DESK, value="Day Mode") # pyright: ignore[reportArgumentType]
     log.info("Scenes have been reset to default values.")
 
 def sunset(trigger_mode: str = "automatic"):
+    """Handle sunset-related actions, including adaptive switches, holiday lights, and notifications.
+
+    Args:
+        trigger_mode (str): The mode of the trigger, either `automatic` or `manual`.
+    """
     input_boolean.turn_on(entity_id=TRIGGERED)
     time_of_day = "night"
     adaptive_switches(time_of_day)
@@ -202,6 +248,11 @@ def sunset(trigger_mode: str = "automatic"):
         send_notifications()
 
 def sunrise(trigger_mode: str = "automatic"):
+    """Handle sunrise-related actions, including adaptive switches, holiday lights, and notifications.
+
+    Args:
+        trigger_mode (str): The mode of the trigger, either `automatic` or `manual`.
+    """
     time_of_day = "day"
     send_lights(time_of_day)
     sunrise_booleans_off()
@@ -214,6 +265,10 @@ def sunrise(trigger_mode: str = "automatic"):
 #! ---------- TRIGGERS ----------
 @time_trigger("startup")
 def startup():
+    """Handle startup actions for the sunset lights script.
+
+    This function waits for the EARLY_NIGHT_MODE to be set and logs the initial status.
+    """
     while state.get(EARLY_NIGHT_MODE) not in ["on", "off"]:
         log.info(f"Waiting for EARLY_NIGHT_MODE to be set. Current value: {state.get(EARLY_NIGHT_MODE)}")
         task.sleep(60)
@@ -224,6 +279,7 @@ def startup():
 @time_trigger("period(sunset - 60m, 5m, sunset + 60m)")
 @state_active(f"{EARLY_NIGHT_MODE} == 'on' and {TRIGGERED} == 'off' and {VACATION} == 'off'")
 def sunset_lights_trigger():
+    """Trigger the sunset lights sequence based on light levels and early night mode status."""
     if any([light_level_check(**light_check) for light_check in LIGHT_CHECKS.values()]):
         log.info("Sunset trigger activated. Light level below threshold")
         sunset(trigger_mode="automatic")
@@ -232,6 +288,7 @@ def sunset_lights_trigger():
 
 @state_trigger(f"{EARLY_NIGHT_MODE} == 'off' and {EARLY_NIGHT_MODE}.old == 'on'")
 def morning_lights_trigger():
+    """Handle the morning lights trigger based on early night mode and vacation status."""
     mqtt_publish(payload=state.get(EARLY_NIGHT_MODE))
     if state.get(VACATION) == "off":
         log.info("Morning lights trigger activated.")
@@ -239,6 +296,7 @@ def morning_lights_trigger():
 
 @state_trigger(f"{EARLY_NIGHT_MODE} == 'on' and {EARLY_NIGHT_MODE}.old == 'off'")
 def early_night_mode_activated():
+    """Handle actions when early night mode is activated."""
     mqtt_publish(payload=state.get(EARLY_NIGHT_MODE))
 
 #! ---------- SERVICES ----------

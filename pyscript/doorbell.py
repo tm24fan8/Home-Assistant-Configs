@@ -8,6 +8,16 @@ MAIN_TIMEOUT = 30
 BASEMENT_TIMEOUT = 10
 
 def build_config() -> tuple[str, list[str], str, list[str], bool]:
+    """Build and return the configuration for doorbell lights and adaptive lighting.
+
+    Returns:
+        tuple[str, list[str], str, list[str], bool]: A tuple containing:
+            - `lights_scene` (str): The scene ID for lights backup.
+            - `lights_list` (list[str]): The list of light entity IDs.
+            - `adaptive_scene` (str): The scene ID for adaptive lighting backup.
+            - `adaptive_list` (list[str]): The list of adaptive lighting switch entity IDs.
+            - `led_strip` (bool): Whether the LED strip is available.
+    """
     led_strip = False
     lights_scene = "doorbell_lights_restore"
     lights_list = ["light.living_room_overhead","light.tina_lamp_top"]
@@ -24,17 +34,25 @@ def build_config() -> tuple[str, list[str], str, list[str], bool]:
     return lights_scene, lights_list, adaptive_scene, adaptive_list, led_strip
 
 def backup_scenes(scene_id: str, entity_list: list[str]):
+    """Backup the current state of the specified scene entities.
+
+    Args:
+        scene_id (str): The ID of the scene to create.
+        entity_list (list[str]): The list of entity IDs to include in the scene.
+    """
     snapshot_entities = ",".join(entity_list)
     scene.create(scene_id=scene_id, snapshot_entities=snapshot_entities)
 
 @time_trigger("startup")
 def startup():
+    """Initialize the doorbell watcher and set the backup active state to off."""
     state.set("pyscript.doorbell_lights_backup_active", "off")
     log.info("Doorbell watcher activated, scene backup monitor created")
 
 @state_trigger(f"{DOORBELL} == 'on'")
 @state_active(f"{PEOPLE_HOME} == 'on'")
 def doorbell_ring():
+    """Handle the doorbell ring event by activating lights and effects."""
     task.unique("doorbell_ring")
     log.info("Doorbell ring detected")
 
