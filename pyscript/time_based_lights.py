@@ -313,3 +313,14 @@ description: Manually triggers the sunset lights sequence.
         sunset(trigger_mode="manual")
     else:
         log.warning("Sunset lights manual trigger attempted, but conditions not met.")
+
+@service("pyscript.sunrise_lights_manual_trigger")
+def sunrise_lights_manual_trigger():
+    """yaml
+name: Sunrise Lights Manual Trigger
+description: Manually triggers the sunrise lights sequence.
+    """
+    if state.get(TRIGGERED) == "on" and state.get(VACATION) == "off":
+        sunrise(trigger_mode="manual")
+    else:
+        log.warning("Sunrise lights manual trigger attempted, but conditions not met.")
