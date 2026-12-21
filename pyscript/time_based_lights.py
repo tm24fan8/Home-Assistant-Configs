@@ -223,8 +223,11 @@ def fire_event(time_of_day: str):
         time_of_day (str): The current time of day, either `day` or `night`.
     """
     toggle = "on" if time_of_day == "night" else "off"
-    event.fire(event_type="extraLights", toggle=toggle)
-    log.info(f"Extra lights event fired with toggle={toggle}")
+    try:
+        event.fire(event_type="extraLights", toggle=toggle)
+        log.info(f"Extra lights event fired with toggle={toggle}")
+    except Exception as e:
+        log.error(f"Failed to fire extra lights event: {type(e).__name__}: {e!r}")
 
 def reset_scenes():
     """Reset selected scene input_texts to their default values."""
