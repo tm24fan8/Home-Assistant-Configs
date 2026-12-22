@@ -345,6 +345,14 @@ input_select:
       - medium
       - high
     icon: mdi:air-conditioner
+  current_climate_mode_master_bedroom:
+    name: Current Climate Mode - Master Bedroom
+    options:
+      - None
+      - Day Mode
+      - Night Mode
+      - Bedtime Mode
+      - Shower Mode
 
 
 input_number:
