@@ -1,7 +1,28 @@
-from stubs.pyscript_builtins import state, log, task, state_trigger, event_trigger, state_active, service
-from stubs.pyscript_generated import climate, input_boolean, script, media_player, fan, light, timer, input_select, switch, adaptive_lighting, input_text, mqtt
 from hass_users import get_user_info
-from lighting import get_adaptive_fade, backup_scenes
+from lighting import backup_scenes, get_adaptive_fade
+from stubs.pyscript_builtins import (
+    event_trigger,
+    log,
+    service,
+    state,
+    state_active,
+    state_trigger,
+    task,
+)
+from stubs.pyscript_generated import (
+    adaptive_lighting,
+    climate,
+    fan,
+    input_boolean,
+    input_select,
+    input_text,
+    light,
+    media_player,
+    mqtt,
+    script,
+    switch,
+    timer,
+)
 from time_stuff import timer_duration
 from weather import get_temp
 
@@ -40,7 +61,6 @@ BASEMENT_CLIMATE = "climate.basement_studio_vtherm"
 BASEMENT_STUDIO_LIGHTS = "light.basement_studio_lights"
 BASEMENT_STUDIO_INDIVIDUAL_LIGHTS = ["light.basement_led_strip_1", "light.basement_tall_lamp", "light.basement_short_lamp", "light.basement_stairwell"]
 
-#! Authorized personnel only beyond this point
 # Helper functions
 def turn_off_modes():
     """Turn off all studio modes by iterating through the `ALL_MODES` list and turning each one off."""
@@ -295,7 +315,7 @@ def recliner_mode(mode: str):
                 manual_control=False
             )
         else:
-            log.info(f"Fade ended due to timeout or computer trigger")
+            log.info("Fade ended due to timeout or computer trigger")
             input_select.select_option(
                 entity_id=SCENE_SELECT,
                 option="Adaptive"
@@ -409,7 +429,7 @@ def basement_shutdown(mode: str = "full"):
 @state_active(f"{NIGHT_MODE} == 'off'")
 def basement_occupied_on():
     """Trigger the basement on protocol when occupancy is detected and night mode is off."""
-    log.info(f"Basement On protocol triggered due to occupancy.")
+    log.info("Basement On protocol triggered due to occupancy.")
     basement_on(reason="auto")
 
 def _basement_on_manual(context):
@@ -422,7 +442,7 @@ def _basement_on_manual(context):
     hass_user_info = get_user_info(user_id=user_id)
     if hass_user_info:
         hass_user = hass_user_info.get("hass_user")
-        log.info(f"Basement On Manual service called by user: {hass_user}")
+        log.info("Basement On Manual service called by user: {hass_user}")
     else:
         hass_user = None
         log.info("Basement On Manual service called by an automation or unknown user.")
@@ -535,8 +555,9 @@ def basement_studio_door_timer_start():
 def basement_studio_door_timer_finished():
     """Handle the event when the basement studio door timer finishes."""
     log.info("Basement studio door timer finished.")
-    if state.get(BASEMENT_DOOR) == "off" and state.get(OCCUPIED) == "off":
-        if state.get(BASEMENT_STUDIO_LIGHTS) == "on":
+    if (state.get(BASEMENT_DOOR) == "off" and 
+        state.get(OCCUPIED) == "off" and
+        state.get(BASEMENT_STUDIO_LIGHTS) == "on"):
             light.turn_off(entity_id=BASEMENT_STUDIO_LIGHTS)
 
 # Light Alerts Triggers

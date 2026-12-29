@@ -1,5 +1,12 @@
-from stubs.pyscript_builtins import state, log, task, state_trigger, state_active, time_trigger
-from stubs.pyscript_generated import input_boolean, script, mqtt, switch
+from stubs.pyscript_builtins import (
+    log,
+    state,
+    state_active,
+    state_trigger,
+    task,
+    time_trigger,
+)
+from stubs.pyscript_generated import input_boolean, mqtt, script, switch
 
 TWITCH = "sensor.twitch_ironnerd24"
 VACATION = "input_boolean.vacation_mode"

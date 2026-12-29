@@ -1,5 +1,22 @@
-from stubs.pyscript_builtins import state, log, task, event, time_trigger, state_trigger, state_active, service
-from stubs.pyscript_generated import input_boolean, light, switch, script, mqtt, input_select, input_text
+from stubs.pyscript_builtins import (
+    event,
+    log,
+    service,
+    state,
+    state_active,
+    state_trigger,
+    task,
+    time_trigger,
+)
+from stubs.pyscript_generated import (
+    input_boolean,
+    input_select,
+    input_text,
+    light,
+    mqtt,
+    script,
+    switch,
+)
 
 #! ---------- DAY MODE ----------
 # Lists of adaptive lighting switches for different scenarios
@@ -283,7 +300,7 @@ def startup():
 @state_active(f"{EARLY_NIGHT_MODE} == 'on' and {TRIGGERED} == 'off' and {VACATION} == 'off'")
 def sunset_lights_trigger():
     """Trigger the sunset lights sequence based on light levels and early night mode status."""
-    if any([light_level_check(**light_check) for light_check in LIGHT_CHECKS.values()]):
+    if any(light_level_check(**light_check) for light_check in LIGHT_CHECKS.values()):
         log.info("Sunset trigger activated. Light level below threshold")
         sunset(trigger_mode="automatic")
     else:

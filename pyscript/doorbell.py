@@ -1,6 +1,13 @@
-from stubs.pyscript_builtins import state, log, task, state_trigger, state_active, time_trigger
-from stubs.pyscript_generated import scene, light, lifx, switch, script
 from lighting import backup_scenes
+from stubs.pyscript_builtins import (
+    log,
+    state,
+    state_active,
+    state_trigger,
+    task,
+    time_trigger,
+)
+from stubs.pyscript_generated import lifx, light, scene, script, switch
 
 DOORBELL = "binary_sensor.front_doorbell_ding_mqtt"
 FRONT_DOOR = "binary_sensor.front_door"

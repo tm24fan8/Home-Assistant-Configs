@@ -1,4 +1,4 @@
-from stubs.pyscript_builtins import state, log
+from stubs.pyscript_builtins import log, state
 
 OUTDOOR_TEMP_ENTITIES = [
     "sensor.home_tempest_temperature",

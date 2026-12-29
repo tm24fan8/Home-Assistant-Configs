@@ -1,4 +1,4 @@
-from stubs.pyscript_builtins import state, log
+from stubs.pyscript_builtins import log, state
 from stubs.pyscript_generated import scene
 from time_stuff import timer_duration
 

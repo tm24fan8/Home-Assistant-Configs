@@ -1,4 +1,5 @@
-from stubs.pyscript_builtins import state, log
+from stubs.pyscript_builtins import log, state
+
 
 def timer_duration(input_number: str) -> int | None:
     """
