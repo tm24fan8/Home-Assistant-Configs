@@ -1,1 +1,5 @@
-ignore = ["EXE002", "BLE001"]
+ignore = [
+    "EXE002",
+    "EXE005",
+    "BLE001",
+]
