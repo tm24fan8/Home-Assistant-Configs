@@ -42,3 +42,37 @@ def heat_warning_danger() -> bool:
     if _hw is not None:
         return _hw.get("danger") == "Extreme"
     return False
+
+def temp_convert(temp: float, from_unit: str, to_unit: str) -> float:
+    """
+    Convert temperature between Celsius and Fahrenheit.
+
+    Args:
+        temp (float): The temperature value to convert.
+        from_unit (str): The unit of the input temperature ('C', 'F', or 'K').
+        to_unit (str): The unit to convert to ('C', 'F', or 'K').
+
+    Returns:
+        float: The converted temperature value.
+
+    Raises:
+        ValueError: If the conversion between the specified units is not supported.
+    """
+    before = from_unit.upper()
+    after = to_unit.upper()
+    if before == "F":
+        if after == "C":
+            return (temp - 32) * 5 / 9
+        elif after == "K":
+            return (temp - 32) * 5 / 9 + 273.15
+    elif before == "C":
+        if after == "F":
+            return temp * 9 / 5 + 32
+        elif after == "K":
+            return temp + 273.15
+    elif before == "K":
+        if after == "C":
+            return temp - 273.15
+        elif after == "F":
+            return (temp - 273.15) * 9 / 5 + 32
+    raise ValueError(f"Unsupported temperature conversion from {from_unit} to {to_unit}")
