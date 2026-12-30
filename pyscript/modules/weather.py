@@ -58,21 +58,23 @@ def temp_convert(temp: float, from_unit: str, to_unit: str) -> float:
     Raises:
         ValueError: If the conversion between the specified units is not supported.
     """
-    before = from_unit.upper()
-    after = to_unit.upper()
-    if before == "F":
-        if after == "C":
+    from_unit = from_unit.upper()
+    to_unit = to_unit.upper()
+    if from_unit == to_unit:
+        return temp
+    elif from_unit == "F":
+        if to_unit == "C":
             return (temp - 32) * 5 / 9
-        elif after == "K":
+        elif to_unit == "K":
             return (temp - 32) * 5 / 9 + 273.15
-    elif before == "C":
-        if after == "F":
+    elif from_unit == "C":
+        if to_unit == "F":
             return temp * 9 / 5 + 32
-        elif after == "K":
+        elif to_unit == "K":
             return temp + 273.15
-    elif before == "K":
-        if after == "C":
+    elif from_unit == "K":
+        if to_unit == "C":
             return temp - 273.15
-        elif after == "F":
+        elif to_unit == "F":
             return (temp - 273.15) * 9 / 5 + 32
     raise ValueError(f"Unsupported temperature conversion from {from_unit} to {to_unit}")
