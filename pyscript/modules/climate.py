@@ -1,6 +1,6 @@
-from stubs.pyscript_builtins import state, log, task
+from stubs.pyscript_builtins import log, state, task
 from stubs.pyscript_generated import climate, switch
-from weather import get_temp, get_outdoor_temp
+from weather import get_outdoor_temp, get_temp
 
 INSTALLED_AIRCON_CHECKS = {
     "climate.master_bedroom_aircon": "input_boolean.master_bedroom_aircon_installed",

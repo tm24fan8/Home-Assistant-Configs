@@ -1,7 +1,15 @@
-from stubs.pyscript_builtins import state, log, task, state_trigger, event_trigger, state_active, service
-from stubs.pyscript_generated import input_boolean, fan, switch
+from climate import AirconCommand, check_aircon_installed, climate_temps
+from stubs.pyscript_builtins import (
+    event_trigger,
+    log,
+    service,
+    state,
+    state_active,
+    state_trigger,
+    task,
+)
+from stubs.pyscript_generated import fan, input_boolean, switch
 from time_stuff import timer_duration
-from climate import AirconCommand, climate_temps, check_aircon_installed
 from weather import heat_warning_danger
 
 CLIMATE_PROTOCOL = "input_boolean.master_bedroom_climate_protocol"
