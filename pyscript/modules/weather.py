@@ -78,3 +78,40 @@ def temp_convert(temp: float, from_unit: str, to_unit: str) -> float:
         elif to_unit == "F":
             return (temp - 273.15) * 9 / 5 + 32
     raise ValueError(f"Unsupported temperature conversion from {from_unit} to {to_unit}")
+
+def pressure_convert(pressure: float, from_unit: str, to_unit: str) -> float:
+    """
+    Convert pressure between different units.
+
+    Args:
+        pressure (float): The pressure value to convert.
+        from_unit (str): The unit of the input pressure ('inHg', 'mbar', 'psi').
+        to_unit (str): The unit to convert to ('inHg', 'mbar', 'psi').
+
+    Returns:
+        float: The converted pressure value.
+
+    Raises:
+        ValueError: If the conversion between the specified units is not supported.
+    """
+    from_unit = from_unit.lower()
+    to_unit = to_unit.lower()
+
+    if from_unit == to_unit:
+        return pressure
+    elif from_unit == "inhg":
+        if to_unit == "mbar":
+            return pressure * 33.864
+        elif to_unit == "psi":
+            return pressure / 2.036
+    elif from_unit == "mbar":
+        if to_unit == "inhg":
+            return pressure / 33.864
+        elif to_unit == 'psi':
+            return (pressure * 14.504) / 1000
+    elif from_unit == "psi":
+        if to_unit == "inhg":
+            return pressure * 2.036
+        elif to_unit == "mbar":
+            return (pressure / 14.504) * 1000
+    raise ValueError(f"Unsupported pressure conversion from {from_unit} to {to_unit}")
